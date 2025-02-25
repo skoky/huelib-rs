@@ -36,15 +36,15 @@ pub struct Light {
     /// The software version running on the light.
     #[serde(rename = "swversion")]
     pub software_version: String,
+    #[serde(rename = "swconfigid")]
+    pub swconfigid: Option<String>,
     /// Information about software updates of the light.
     #[cfg(not(feature = "old-api"))]
     #[serde(rename = "swupdate")]
     pub software_update: SoftwareUpdate,
     /// Configuration of the light.
-    #[cfg(not(feature = "old-api"))]
     pub config: Config,
     /// Capabilities of the light.
-    #[cfg(not(feature = "old-api"))]
     pub capabilities: Capabilities,
 }
 
@@ -90,6 +90,10 @@ pub struct State {
     pub color_mode: Option<ColorMode>,
     /// Whether the light can be reached by the bridge.
     pub reachable: bool,
+    #[serde(rename = "mode")]
+    pub mode: Option<String>,
+
+
 }
 
 /// Information about software updates of a light.
@@ -111,6 +115,8 @@ pub struct SoftwareUpdate {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SoftwareUpdateState {
+    /// No updates are available.
+    Error,
     /// No updates are available.
     NoUpdates,
     /// Device cannot be updated.

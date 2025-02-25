@@ -18,6 +18,7 @@ use crate::resource::{self, Creator, Modifier, RequestMethod, Scanner};
 mod description;
 mod discover;
 mod register;
+mod tests;
 
 type ResponsesModified = Vec<Response<Modified>>;
 
