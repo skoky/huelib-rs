@@ -126,6 +126,8 @@ pub enum SoftwareUpdateState {
     /// Device is ready to install new updates.
     ReadyToInstall,
     // FIXME: Add missing variants for states (https://github.com/yuqio/huelib-rs/issues/1)
+    /// probably install in progress
+    Installing,
 }
 
 /// Configuration of a light.
