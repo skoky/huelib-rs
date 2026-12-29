@@ -130,3 +130,39 @@ mod deserialize {
         Mime::from_str(&value).map_err(D::Error::custom)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_a_description() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+<specVersion><major>1</major><minor>0</minor></specVersion>
+<URLBase>http://192.168.1.2:80/</URLBase>
+<device>
+<deviceType>urn:schemas-upnp-org:device:Basic:1</deviceType>
+<friendlyName>Hue Bridge (192.168.1.2)</friendlyName>
+<manufacturer>Signify</manufacturer>
+<manufacturerURL>http://www.philips-hue.com</manufacturerURL>
+<modelDescription>Philips hue Personal Wireless Lighting</modelDescription>
+<modelName>Philips hue bridge 2015</modelName>
+<modelNumber>BSB002</modelNumber>
+<modelURL>http://www.philips-hue.com</modelURL>
+<serialNumber>ecb5fa000000</serialNumber>
+<UDN>uuid:2f402f80-da50-11e1-9b23-ecb5fa000000</UDN>
+<presentationURL>index.html</presentationURL>
+<iconList>
+<icon><mimetype>image/png</mimetype><height>48</height><width>48</width><depth>24</depth><url>hue_logo_0.png</url></icon>
+</iconList>
+</device>
+</root>"#;
+        let description: Description = serde_xml_rs::from_reader(xml.as_bytes()).unwrap();
+        assert_eq!(description.spec_version.major, 1);
+        assert_eq!(description.device.model_number, "BSB002");
+        assert_eq!(description.device.udn.to_string(), "2f402f80-da50-11e1-9b23-ecb5fa000000");
+        assert_eq!(description.device.icon_list.len(), 1);
+        assert_eq!(description.device.icon_list[0].mimetype, mime::IMAGE_PNG);
+    }
+}

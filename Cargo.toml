@@ -15,16 +15,16 @@ keywords = ["philips", "hue", "light"]
 # `unversioned` API that is exempt from semver.
 ureq = { version = "2.12", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-serde = { version = "1.0.130", features = ["derive"] }
-serde_repr = "0.1.7"
-serde_json = "1.0.68"
-chrono = { version = "0.4.19", features = ["serde"] }
-thiserror = "1.0.30"
-derive_setters = "0.1.5"
-serde-xml-rs = { version = "0.5.1", optional = true }
-url = { version = "2.2.2", features = ["serde"], optional = true }
-uuid = { version = "0.8.2", features = ["serde"], optional = true }
-mime = { version = "0.3.16", optional = true }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_repr = "0.1.21"
+serde_json = "1.0.157"
+chrono = { version = "0.4.46", features = ["serde"] }
+thiserror = "2.0.27"
+derive_setters = "0.1.9"
+serde-xml-rs = { version = "0.8.2", optional = true }
+url = { version = "2.5.9", features = ["serde"], optional = true }
+uuid = { version = "1.30.0", features = ["serde"], optional = true }
+mime = { version = "0.3.18", optional = true }
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
