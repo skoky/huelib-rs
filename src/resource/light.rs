@@ -3,7 +3,11 @@
 use crate::resource::{self, Adjust, Alert, ColorMode, Effect};
 use crate::Color;
 use derive_setters::Setters;
-use serde::{ser::SerializeStruct, Deserialize, Serialize, Serializer};
+use serde::{
+    de::{value::Error as ValueError, DeserializeOwned, IntoDeserializer},
+    ser::SerializeStruct,
+    Deserialize, Deserializer, Serialize, Serializer,
+};
 
 /// A light.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -81,19 +85,35 @@ pub struct State {
     /// Mired color temperature of the light.
     #[serde(rename = "ct")]
     pub color_temperature: Option<u16>,
-    /// Alert effect of the light.
+    /// Alert effect of the light. `None` also if this crate does not know the effect.
+    #[serde(default, deserialize_with = "deserialize_known")]
     pub alert: Option<Alert>,
-    /// Dynamic effect of the light.
+    /// Dynamic effect of the light. `None` also if this crate does not know the effect.
+    #[serde(default, deserialize_with = "deserialize_known")]
     pub effect: Option<Effect>,
-    /// Color mode of the light.
-    #[serde(rename = "colormode")]
+    /// Color mode of the light. `None` also if this crate does not know the mode.
+    #[serde(rename = "colormode", default, deserialize_with = "deserialize_known")]
     pub color_mode: Option<ColorMode>,
     /// Whether the light can be reached by the bridge.
     pub reachable: bool,
     #[serde(rename = "mode")]
     pub mode: Option<String>,
+}
 
-
+/// Deserializes a value this crate does not know as `None`.
+///
+/// All lights are parsed together, so an error here would make every light unavailable because of
+/// one.
+fn deserialize_known<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let value: Option<String> = Deserialize::deserialize(deserializer)?;
+    Ok(value.and_then(|v| {
+        let deserializer = IntoDeserializer::<ValueError>::into_deserializer(v);
+        T::deserialize(deserializer).ok()
+    }))
 }
 
 /// Information about software updates of a light.
@@ -115,7 +135,7 @@ pub struct SoftwareUpdate {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SoftwareUpdateState {
-    /// No updates are available.
+    /// The last update failed.
     Error,
     /// No updates are available.
     NoUpdates,
@@ -125,9 +145,12 @@ pub enum SoftwareUpdateState {
     Transferring,
     /// Device is ready to install new updates.
     ReadyToInstall,
-    // FIXME: Add missing variants for states (https://github.com/yuqio/huelib-rs/issues/1)
-    /// probably install in progress
+    /// Device is probably installing updates.
     Installing,
+    /// A state this crate does not know.
+    // FIXME: Add missing variants for states (https://github.com/yuqio/huelib-rs/issues/1)
+    #[serde(other)]
+    Unknown,
 }
 
 /// Configuration of a light.
@@ -400,6 +423,70 @@ impl resource::Scanner for Scanner {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn light_json(alert: &str, effect: &str, color_mode: &str, update: &str) -> serde_json::Value {
+        json!({
+            "name": "test",
+            "type": "Extended color light",
+            "state": {
+                "on": true,
+                "bri": 100,
+                "alert": alert,
+                "effect": effect,
+                "colormode": color_mode,
+                "reachable": true
+            },
+            "modelid": "LCA001",
+            "uniqueid": "00:17:88:01:00:00:00:00-0b",
+            "swversion": "1.0",
+            "swupdate": {"state": update, "lastinstall": null},
+            "config": {
+                "archetype": "sultanbulb",
+                "function": "mixed",
+                "direction": "omnidirectional"
+            },
+            "capabilities": {
+                "certified": true,
+                "control": {},
+                "streaming": {"renderer": true, "proxy": true}
+            }
+        })
+    }
+
+    #[test]
+    fn deserialize_light() {
+        let json = light_json("lselect", "colorloop", "ct", "installing");
+        let light: Light = serde_json::from_value(json).unwrap();
+        assert_eq!(light.state.alert, Some(Alert::LSelect));
+        assert_eq!(light.state.effect, Some(Effect::Colorloop));
+        assert_eq!(light.state.color_mode, Some(ColorMode::ColorTemperature));
+        assert_eq!(light.software_update.state, SoftwareUpdateState::Installing);
+    }
+
+    #[test]
+    fn deserialize_light_with_unknown_values() {
+        let json = light_json("new", "new", "new", "new");
+        let light: Light = serde_json::from_value(json).unwrap();
+        assert_eq!(light.name, "test");
+        assert_eq!(light.state.on, Some(true));
+        assert_eq!(light.state.brightness, Some(100));
+        assert_eq!(light.state.alert, None);
+        assert_eq!(light.state.effect, None);
+        assert_eq!(light.state.color_mode, None);
+        assert_eq!(light.software_update.state, SoftwareUpdateState::Unknown);
+    }
+
+    #[test]
+    fn deserialize_state_with_missing_or_null_values() {
+        let state: State = serde_json::from_value(json!({"reachable": true})).unwrap();
+        assert_eq!(state.alert, None);
+        assert_eq!(state.effect, None);
+        assert_eq!(state.color_mode, None);
+
+        let state: State =
+            serde_json::from_value(json!({"reachable": true, "effect": null})).unwrap();
+        assert_eq!(state.effect, None);
+    }
 
     #[test]
     fn serialize_attribute_modifier() {
